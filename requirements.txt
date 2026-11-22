@@ -1,0 +1,7 @@
+# Light runtime deps (data pipeline, agents, dashboard). Training libs live in requirements-train.txt.
+pandas>=2.2
+numpy>=1.26
+requests>=2.31
+pyarrow>=15
+python-dotenv>=1.0
+pytest>=8
