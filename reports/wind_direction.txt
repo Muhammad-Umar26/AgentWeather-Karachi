@@ -1,0 +1,2 @@
+model_mae_deg=23.3
+naive_mae_deg=25.2
