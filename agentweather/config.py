@@ -24,3 +24,6 @@ PRIORITY = {
 
 RAIN_THRESHOLD_MM = 0.1
 MAX_INTERP_GAP_H = 3
+
+# Groq models, tried in order before the fixed template fallback.
+GROQ_MODELS = ["openai/gpt-oss-120b", "openai/gpt-oss-20b"]

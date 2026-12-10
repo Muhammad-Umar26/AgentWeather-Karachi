@@ -32,10 +32,15 @@ def _pollution_frame(items):
     return df
 
 
+def to_unix(value):
+    """Unix seconds from a date string or timestamp; naive values are taken as UTC."""
+    t = pd.Timestamp(value)
+    return int((t.tz_localize("UTC") if t.tzinfo is None else t).timestamp())
+
+
 def fetch_pollution_history(start, end):
     """Hourly air pollution history (free). start/end: anything pandas can parse (UTC)."""
-    s = int(pd.Timestamp(start, tz="UTC").timestamp())
-    e = int(pd.Timestamp(end, tz="UTC").timestamp())
+    s, e = to_unix(start), to_unix(end)
     parts, step = [], 90 * 86400
     for a in range(s, e, step):
         j = get_json(f"{BASE}/air_pollution/history",

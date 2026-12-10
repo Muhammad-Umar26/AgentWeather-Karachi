@@ -1,7 +1,6 @@
 """US EPA AQI from pollutant concentrations (OpenWeather gives all values in ug/m3).
 
-Simplifications (documented in the report): hourly values are used instead of
-NowCast / 8h averages, and EPA's classic (pre-2024) PM2.5 breakpoints are used so the
+aqi_series() applies NowCast / 8h averaging. Documented in the report: EPA's classic (pre-2024) PM2.5 breakpoints are used so the
 scale matches AQICN.
 """
 import math
@@ -57,3 +56,37 @@ def category(aqi):
         if aqi <= limit:
             return name
     return "Hazardous"
+
+
+def nowcast(series):
+    """EPA NowCast for PM: weighted mean of the last 12 hours (needs 2 of the latest 3)."""
+    values = series.to_numpy(dtype=float)
+    out = []
+    for i in range(len(values)):
+        window = values[max(0, i - 11): i + 1][::-1]  # newest first
+        ok = [not math.isnan(v) for v in window]
+        if sum(ok[:3]) < 2:
+            out.append(float("nan"))
+            continue
+        seen = [v for v, good in zip(window, ok) if good]
+        weight = max(min(seen) / max(seen), 0.5) if max(seen) > 0 else 1.0
+        num = sum(weight ** k * v for k, v in enumerate(window) if ok[k])
+        den = sum(weight ** k for k in range(len(window)) if ok[k])
+        out.append(num / den)
+    return type(series)(out, index=series.index)
+
+
+def aqi_series(df):
+    """Hourly AQI from a gap-free hourly frame of pollutants (pm2_5, pm10, o3, no2, so2, co).
+
+    PM uses NowCast, O3 and CO use 8-hour means, NO2 and SO2 use the hourly value.
+    Only past hours are used. Hours with no measurement stay NaN.
+    """
+    avg = df.copy()
+    for p in ("pm2_5", "pm10"):
+        avg[p] = nowcast(df[p])
+    for p in ("o3", "co"):
+        avg[p] = df[p].rolling(8, min_periods=1).mean()
+    out = [us_aqi(r.pm2_5, r.pm10, r.o3, r.no2, r.so2, r.co) for r in avg.itertuples()]
+    series = type(df["pm2_5"])(out, index=df.index)
+    return series.where(df.notna().any(axis=1))

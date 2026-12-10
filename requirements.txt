@@ -5,3 +5,4 @@ requests>=2.31
 pyarrow>=15
 python-dotenv>=1.0
 pytest>=8
+hopsworks[python]>=5.2

@@ -25,4 +25,4 @@ if __name__ == "__main__":
     feats = pipeline.process(raw)
     n = pipeline.save(get_store(), raw, feats)
     with_target = int(feats["target_aqi"].notna().sum())
-    print(f"ok: {len(feats)} rows ({with_target} with targets), table now {n} rows, {feats.index.min()} -> {feats.index.max()}")
+    print(f"ok: {len(feats)} rows ({with_target} with targets), rows written: {n}, {feats.index.min()} -> {feats.index.max()}")

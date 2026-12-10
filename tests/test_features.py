@@ -89,3 +89,16 @@ def test_rain_target_is_binary():
     feats = process(make_raw())
     vals = feats["target_rain"].dropna().unique()
     assert set(vals) <= {0.0, 1.0}
+
+
+def test_nowcast_and_averaging():
+    from agentweather.features.aqi_calc import aqi_series, nowcast
+    idx = pd.date_range("2025-01-01", periods=24, freq="h", tz="UTC")
+    steady = pd.Series(35.4, index=idx)
+    assert np.isclose(nowcast(steady).iloc[-1], 35.4)
+    spike = pd.Series(20.0, index=idx)
+    spike.iloc[-1] = 500.0
+    assert 20 < nowcast(spike).iloc[-1] < 500  # a single spike is damped
+    df = pd.DataFrame({p: np.nan for p in ["pm10", "o3", "no2", "so2", "co"]}, index=idx)
+    df.insert(0, "pm2_5", steady)
+    assert aqi_series(df).iloc[-1] == 100

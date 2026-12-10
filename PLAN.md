@@ -216,3 +216,10 @@ Model drift can only be measured once real forecasts have been matched to actual
 - **On your PC** only light work runs: the data pipeline, backfill, unit tests, the agents and the dashboard (no model training or model inference beyond loading a saved model for a quick test; if even that is too heavy, we do it on Colab).
 
 Build order is unchanged (phases 0 to 8).
+
+## 9. Changes found during setup
+- **AQICN:** its only Karachi station (US Consulate) last reported in March 2025, and its coordinate search returns a station in India. Readings are accepted only if within 100 km and under 6 h old, so AQI effectively comes from OpenWeather, then Open-Meteo.
+- **Groq:** the planned Llama models are not available. LLM chain is now `openai/gpt-oss-120b` → `openai/gpt-oss-20b` → template.
+- **Hopsworks:** account is on the `eu-west.cloud.hopsworks.ai` host (`HOPSWORKS_HOST`).
+- **AQI averaging:** single-hour conversion gave sharp spikes, so OpenWeather AQI now uses EPA NowCast (PM) and 8 h means (O3, CO). It still correlates only about 0.49 with Open-Meteo's AQI; about 4% of backfill hours fall back to Open-Meteo.
+- **Hopsworks writes (6 Dec 2026):** login and reads work. Offline writes need a server-side job that mostly failed with a Kubernetes timeout inside Hopsworks (1 success in several runs). Direct Delta writes fail from an external network. Store uses HUDI with retries; full upload pending.

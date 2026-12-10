@@ -2,7 +2,7 @@ import os
 
 
 def get_store():
-    """STORE=local (default, parquet files in ./data) or STORE=hopsworks (added in phase 2)."""
+    """STORE=local (default, parquet files in ./data) or STORE=hopsworks (Hopsworks Feature Store)."""
     kind = os.getenv("STORE", "local").lower()
     if kind == "local":
         from agentweather.store.local_store import LocalStore

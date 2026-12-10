@@ -15,4 +15,4 @@ if __name__ == "__main__":
     raw = pipeline.collect_recent()
     feats = pipeline.process(raw)
     n = pipeline.save(get_store(), raw, feats)
-    print(f"ok: {len(feats)} rows processed, feature table now {n} rows, latest {feats.index.max()}")
+    print(f"ok: {len(feats)} rows processed, feature rows written: {n}, latest {feats.index.max()}")
