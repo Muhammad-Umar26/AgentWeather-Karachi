@@ -35,16 +35,19 @@ class LocalRegistry:
 class HopsworksRegistry:
     """Only promoted models are registered, so the highest version is the champion."""
 
-    def __init__(self):
-        from agentweather.store.hopsworks_store import HopsworksStore
-        self.mr = HopsworksStore().project.get_model_registry()
+    def __init__(self, project=None):
+        if project is None:
+            from agentweather.store.hopsworks_store import HopsworksStore
+            project = HopsworksStore().project
+        self.mr = project.get_model_registry()
 
     def load(self, target):
         models = self.mr.get_models(PREFIX + target) or []
         if not models:
             return None, None
         latest = max(models, key=lambda m: m.version)
-        return _read(latest.download())
+        model, meta = _read(latest.download())
+        return model, {**meta, "version": latest.version}
 
     def save(self, target, model, meta):
         folder = Path(tempfile.mkdtemp())

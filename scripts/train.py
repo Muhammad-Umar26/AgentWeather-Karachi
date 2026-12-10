@@ -66,6 +66,20 @@ def train_target(target, history, train, val, registry, mode):
     return rows, fitted, preds
 
 
+def log_training_run(table):
+    """Keep every comparison and promotion decision in the Feature Store (for the dashboard)."""
+    try:
+        from agentweather.store.hopsworks_store import HopsworksStore
+        now = pd.Timestamp.now(tz="UTC")
+        rows = table.reindex(columns=["target", "model", "family", "rmse", "mae", "r2", "selected",
+                                      "promoted", "reason"]).copy()
+        rows["timestamp"] = now
+        rows["record_id"] = [f"{now:%Y%m%dT%H%M}|{t}|{m}" for t, m in zip(rows["target"], rows["model"])]
+        HopsworksStore().upsert("training_runs", rows, key="record_id", wait=False)
+    except Exception:  # noqa: BLE001  logging must never fail a training run
+        log.exception("could not log the training run")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--data", choices=["local", "hopsworks", "api"], default="local")
@@ -103,6 +117,8 @@ def main():
 
     table = pd.DataFrame(results)
     table.to_csv(reports / "model_comparison.csv", index=False)
+    if args.registry == "hopsworks":
+        log_training_run(table)
     if {"wind_u", "wind_v"} <= set(best_preds):
         error = evaluate.direction_error_deg(val["target_wind_u"], val["target_wind_v"],
                                              best_preds["wind_u"], best_preds["wind_v"])

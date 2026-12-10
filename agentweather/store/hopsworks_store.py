@@ -42,8 +42,10 @@ class HopsworksStore:
         )
         self.fs = self.project.get_feature_store()
 
-    def upsert(self, name, df, key="timestamp"):
-        """Insert rows; rows with an existing key are replaced. Returns the number of rows sent."""
+    def upsert(self, name, df, key="timestamp", wait=True):
+        """Insert rows; rows with an existing key are replaced. Returns the number of rows sent.
+        Hopsworks adds event_time (the `timestamp` column) to the record key, so a row that will be
+        updated must keep the same timestamp. wait=False hands the rows to Hopsworks and returns without waiting for its write job."""
         rows = len(df)
         if key == "timestamp":
             df, key = add_integer_key(df), "ts"
@@ -61,7 +63,7 @@ class HopsworksStore:
         # Hopsworks sometimes fails to start its job; re-inserting is safe (upsert on primary key).
         for attempt in range(1, ATTEMPTS + 1):
             try:
-                fg.insert(data, write_options={"wait_for_job": True})
+                fg.insert(data, write_options={"wait_for_job": wait})
                 break
             except Exception as e:  # noqa: BLE001
                 if attempt == ATTEMPTS:

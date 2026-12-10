@@ -1,0 +1,38 @@
+name: Training
+
+on:
+  schedule:
+    - cron: "30 0 * * *"   # daily, 05:30 in Karachi
+  workflow_dispatch:       # also started by the Drift Agent
+
+permissions:
+  contents: read
+
+concurrency:
+  group: training
+  cancel-in-progress: false
+
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      STORE: hopsworks
+      HOPSWORKS_API_KEY: ${{ secrets.HOPSWORKS_API_KEY }}
+      HOPSWORKS_PROJECT: ${{ secrets.HOPSWORKS_PROJECT }}
+      HOPSWORKS_HOST: ${{ secrets.HOPSWORKS_HOST }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements*.txt
+      - run: pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - run: pip install -r requirements-train.txt
+      - run: python scripts/train.py --data hopsworks --registry hopsworks --mode ci
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: training-reports
+          path: reports/

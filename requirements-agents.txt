@@ -1,0 +1,7 @@
+# Hourly job: run the registered models and the agents. scikit-learn must match requirements-train.txt.
+-r requirements.txt
+scikit-learn==1.6.1
+joblib>=1.4
+statsmodels>=0.14
+torch>=2.2
+langgraph>=0.2

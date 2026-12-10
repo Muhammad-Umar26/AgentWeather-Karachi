@@ -14,5 +14,8 @@ if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     raw = pipeline.collect_recent()
     feats = pipeline.process(raw)
-    n = pipeline.save(get_store(), raw, feats)
+    # handed to the agents in the same job: the Feature Store takes minutes to make new rows readable
+    Path("data").mkdir(exist_ok=True)
+    feats.reset_index().to_parquet("data/latest_features.parquet", index=False)
+    n = pipeline.save(get_store(), raw, feats, wait=False)
     print(f"ok: {len(feats)} rows processed, feature rows written: {n}, latest {feats.index.max()}")
