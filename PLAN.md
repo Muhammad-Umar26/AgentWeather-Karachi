@@ -222,4 +222,4 @@ Build order is unchanged (phases 0 to 8).
 - **Groq:** the planned Llama models are not available. LLM chain is now `openai/gpt-oss-120b` → `openai/gpt-oss-20b` → template.
 - **Hopsworks:** account is on the `eu-west.cloud.hopsworks.ai` host (`HOPSWORKS_HOST`).
 - **AQI averaging:** single-hour conversion gave sharp spikes, so OpenWeather AQI now uses EPA NowCast (PM) and 8 h means (O3, CO). It still correlates only about 0.49 with Open-Meteo's AQI; about 4% of backfill hours fall back to Open-Meteo.
-- **Hopsworks writes (6 Dec 2026):** login and reads work. Offline writes need a server-side job that mostly failed with a Kubernetes timeout inside Hopsworks (1 success in several runs). Direct Delta writes fail from an external network. Store uses HUDI with retries; full upload pending.
+- **Hopsworks writes:** two separate problems. (1) Early jobs failed with a Kubernetes timeout inside Hopsworks (temporary). (2) Updating rows of a timestamp-keyed Hudi table crashes (`Instant cannot be cast to Long`), so timestamp-keyed tables now use an integer `ts` (Unix seconds) primary key; insert + update verified 10 Dec 2026.

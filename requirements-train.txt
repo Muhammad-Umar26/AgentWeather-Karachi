@@ -1,0 +1,11 @@
+# Training deps (Google Colab / GitHub Actions). Not needed on a low-power PC.
+-r requirements.txt
+# pinned: saved scikit-learn models must be loaded with the same version
+scikit-learn==1.6.1
+joblib>=1.4
+statsmodels>=0.14
+torch>=2.2
+shap>=0.46
+lime>=0.2
+matplotlib>=3.9
+seaborn>=0.13

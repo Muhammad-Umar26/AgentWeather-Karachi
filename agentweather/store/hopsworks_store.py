@@ -9,6 +9,14 @@ ATTEMPTS = 3
 log = logging.getLogger("hopsworks_store")
 
 
+def add_integer_key(df):
+    """Hopsworks/Hudi crashes when updating rows keyed on a timestamp column (Instant cannot be cast
+    to Long), so timestamp-keyed tables use `ts` (Unix seconds) as primary key instead."""
+    out = df.copy()
+    out["ts"] = (pd.to_datetime(out["timestamp"], utc=True) - pd.Timestamp(0, tz="UTC")) // pd.Timedelta(seconds=1)
+    return out
+
+
 def prepare(df):
     """Give columns stable types, because a feature group's schema is fixed on first insert."""
     out = df.copy()
@@ -36,10 +44,14 @@ class HopsworksStore:
 
     def upsert(self, name, df, key="timestamp"):
         """Insert rows; rows with an existing key are replaced. Returns the number of rows sent."""
+        rows = len(df)
+        if key == "timestamp":
+            df, key = add_integer_key(df), "ts"
         fg = self.fs.get_or_create_feature_group(
             name=name,
             version=1,
             primary_key=[key],
+            hudi_precombine_key=key,
             event_time="timestamp" if "timestamp" in df.columns else None,
             online_enabled=False,
             time_travel_format="HUDI",  # Delta direct writes fail from outside Hopsworks
@@ -56,13 +68,13 @@ class HopsworksStore:
                     raise
                 log.warning("insert into %s failed (attempt %d): %s", name, attempt, type(e).__name__)
                 time.sleep(60 * attempt)
-        return len(df)
+        return rows
 
     def read(self, name):
         fg = self.fs.get_feature_group(name, version=1)
         if fg is None:
             return pd.DataFrame()
-        df = fg.read()
+        df = fg.read().drop(columns="ts", errors="ignore")
         if "timestamp" in df.columns:
             df["timestamp"] = pd.to_datetime(df["timestamp"], utc=True)
             df = df.sort_values("timestamp").reset_index(drop=True)
