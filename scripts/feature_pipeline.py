@@ -17,5 +17,5 @@ if __name__ == "__main__":
     # handed to the agents in the same job: the Feature Store takes minutes to make new rows readable
     Path("data").mkdir(exist_ok=True)
     feats.reset_index().to_parquet("data/latest_features.parquet", index=False)
-    n = pipeline.save(get_store(), raw, feats, wait=False)
+    n = pipeline.save(get_store(), raw, feats)
     print(f"ok: {len(feats)} rows processed, feature rows written: {n}, latest {feats.index.max()}")

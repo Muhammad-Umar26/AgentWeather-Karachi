@@ -15,7 +15,7 @@ class LocalStore:
         p = self._path(name)
         return pd.read_parquet(p) if p.exists() else pd.DataFrame()
 
-    def upsert(self, name, df, key="timestamp", wait=True):
+    def upsert(self, name, df, key="timestamp"):
         """Insert rows, replacing existing rows with the same key. df must have `key` as a column."""
         old = self.read(name)
         both = pd.concat([old, df], ignore_index=True) if not old.empty else df.copy()

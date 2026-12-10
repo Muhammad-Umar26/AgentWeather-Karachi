@@ -223,3 +223,5 @@ Build order is unchanged (phases 0 to 8).
 - **Hopsworks:** account is on the `eu-west.cloud.hopsworks.ai` host (`HOPSWORKS_HOST`).
 - **AQI averaging:** single-hour conversion gave sharp spikes, so OpenWeather AQI now uses EPA NowCast (PM) and 8 h means (O3, CO). It still correlates only about 0.49 with Open-Meteo's AQI; about 4% of backfill hours fall back to Open-Meteo.
 - **Hopsworks writes:** two separate problems. (1) Early jobs failed with a Kubernetes timeout inside Hopsworks (temporary). (2) Updating rows of a timestamp-keyed Hudi table crashes (`Instant cannot be cast to Long`), so timestamp-keyed tables now use an integer `ts` (Unix seconds) primary key; insert + update verified 10 Dec 2026.
+- **Hopsworks CPU quota:** the free tier allows 6 CPUs per project; write jobs started together are rejected, so all writes wait for their job and run one at a time.
+- **Data-drift thresholds:** PSI > 0.2 on 3+ features fired in 50% of 50 backtested weeks (AQI alone in 98%), so each feature now has its own limit (about the weekly 95th percentile) and action needs 2+ features (2% of past weeks).

@@ -150,7 +150,7 @@ def build_graph(store, registry, llm, features, act=drift.act):
             if not rows:
                 continue
             try:
-                store.upsert(table, pd.DataFrame(rows), key=key, wait=False)
+                store.upsert(table, pd.DataFrame(rows), key=key)
             except Exception as e:  # noqa: BLE001
                 log.exception("saving %s failed", table)
                 errors.append(f"save {table}: {type(e).__name__}")

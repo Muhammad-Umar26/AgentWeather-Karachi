@@ -7,8 +7,12 @@ import requests
 from agentweather.config import RAIN_THRESHOLD_MM
 
 DATA_FEATURES = ["temperature_c", "humidity_pct", "precip_mm", "uv_index", "wind_speed_kmh", "aqi"]
-PSI_LIMIT = 0.2
-DATA_FEATURES_FOR_ACTION = 3     # a single shifted feature is common weather, not a reason to retrain
+# One week of hourly weather is strongly autocorrelated, so the textbook PSI limit of 0.2 fires all the
+# time (three or more features in half of all weeks, AQI alone in 98%). Each limit below is about the
+# 95th percentile of the weekly PSI over 50 past weeks (never below 0.2).
+PSI_LIMITS = {"temperature_c": 1.3, "humidity_pct": 2.0, "precip_mm": 0.2, "uv_index": 0.2,
+              "wind_speed_kmh": 1.3, "aqi": 5.4}
+DATA_FEATURES_FOR_ACTION = 2     # a single unusual feature is not a reason to retrain
 MAE_RATIO_LIMIT = 1.5
 MIN_HOURS = 24
 # validation MAE is tiny for some targets (mostly-zero rain), so the comparison has a floor
@@ -43,9 +47,9 @@ def data_drift(history, days=7, window_days=15):
         ref, cur = reference[feature].dropna(), current[feature].dropna()
         if len(ref) < 100 or len(cur) < MIN_HOURS:
             continue
-        score = psi(ref.to_numpy(), cur.to_numpy())
-        results.append({"metric": feature, "drift_type": "data", "score": score, "threshold": PSI_LIMIT,
-                        "drifted": score > PSI_LIMIT,
+        score, limit = psi(ref.to_numpy(), cur.to_numpy()), PSI_LIMITS[feature]
+        results.append({"metric": feature, "drift_type": "data", "score": score, "threshold": limit,
+                        "drifted": score > limit,
                         "detail": f"PSI {score:.2f}, KS p={ks_2samp(ref, cur).pvalue:.1e}"})
     return results
 

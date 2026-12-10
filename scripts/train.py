@@ -75,7 +75,7 @@ def log_training_run(table):
                                       "promoted", "reason"]).copy()
         rows["timestamp"] = now
         rows["record_id"] = [f"{now:%Y%m%dT%H%M}|{t}|{m}" for t, m in zip(rows["target"], rows["model"])]
-        HopsworksStore().upsert("training_runs", rows, key="record_id", wait=False)
+        HopsworksStore().upsert("training_runs", rows, key="record_id")
     except Exception:  # noqa: BLE001  logging must never fail a training run
         log.exception("could not log the training run")
 

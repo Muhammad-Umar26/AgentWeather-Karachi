@@ -66,7 +66,6 @@ def collect_history(start, end):
     return smooth_openweather_aqi(combine_raw(om, ow))
 
 
-def save(store, raw, feats, wait=True):
-    store.upsert("raw_observations", raw.reindex(columns=RAW_COLUMNS).astype("float64").reset_index(),
-                 wait=wait)
-    return store.upsert("weather_features", feats.reset_index(), wait=wait)
+def save(store, raw, feats):
+    store.upsert("raw_observations", raw.reindex(columns=RAW_COLUMNS).astype("float64").reset_index())
+    return store.upsert("weather_features", feats.reset_index())
