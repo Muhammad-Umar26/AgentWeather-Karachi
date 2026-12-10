@@ -20,7 +20,7 @@ def explain(model, sample_df, out_dir, tag, max_rows=300):
     for step in prep:
         Z = step.transform(Z)
     Z = pd.DataFrame(np.asarray(Z), columns=model.columns)
-    if model.name == "random_forest":
+    if model.algorithm == "random_forest":
         values = shap.TreeExplainer(estimator).shap_values(Z, check_additivity=False)
     else:
         values = shap.LinearExplainer(estimator, Z).shap_values(Z)

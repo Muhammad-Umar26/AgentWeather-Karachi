@@ -7,3 +7,4 @@ models/
 .venv/
 .ipynb_checkpoints/
 .streamlit/secrets.toml
+training_output.zip

@@ -34,12 +34,14 @@ class Naive(Model):
 
 
 class SklearnModel(Model):
-    """Ridge / logistic regression and Random Forest on the engineered features."""
+    """Ridge / logistic regression and Random Forest on the engineered features.
+    With delta=True the model learns the 24h CHANGE and adds it back to the value at the origin."""
     family = "classical_ml"
 
-    def __init__(self, target, name, fast=False):
+    def __init__(self, target, name, fast=False, delta=False):
         super().__init__(target)
-        self.name, self.fast = name, fast
+        self.algorithm, self.fast, self.delta = name, fast, delta
+        self.name = f"{name}_delta" if delta else name
 
     def _build(self):
         from sklearn.ensemble import RandomForestClassifier, RandomForestRegressor
@@ -50,7 +52,7 @@ class SklearnModel(Model):
         from sklearn.preprocessing import StandardScaler
 
         classify = self.kind == "classification"
-        if self.name == "random_forest":
+        if self.algorithm == "random_forest":
             cls = RandomForestClassifier if classify else RandomForestRegressor
             forest = cls(n_estimators=80 if self.fast else 150, max_depth=12, min_samples_leaf=10,
                          max_features=0.3, n_jobs=-1, random_state=SEED)
@@ -68,7 +70,10 @@ class SklearnModel(Model):
 
     def fit(self, train):
         self.columns = model_columns(train)
-        est = self._build().fit(train[self.columns], train[self.y_col])
+        y = train[self.y_col]
+        if self.delta:
+            y = y - train[self.now_col]
+        est = self._build().fit(train[self.columns], y)
         self.est = getattr(est, "best_estimator_", est)
         return self
 
@@ -76,7 +81,10 @@ class SklearnModel(Model):
         X = df[self.columns]
         if self.kind == "classification":
             return self.est.predict_proba(X)[:, 1]
-        return clip(self.target, self.est.predict(X))
+        values = self.est.predict(X)
+        if self.delta:
+            values = values + df[self.now_col].to_numpy(dtype=float)
+        return clip(self.target, values)
 
 
 def fourier_exog(index):
@@ -90,11 +98,12 @@ def fourier_exog(index):
 
 
 class Sarimax(Model):
-    """ARMA(2,1) errors around Fourier terms. Fitted on the most recent `window_days` of training data."""
+    """ARMA(2,1) errors around Fourier terms. Fitted on all training data by default:
+    the yearly harmonics cannot be estimated from less than a year and extrapolate badly otherwise."""
     family = "statistical"
     name = "sarimax"
 
-    def __init__(self, target, window_days=90):
+    def __init__(self, target, window_days=None):
         super().__init__(target)
         self.window_days = window_days
 
@@ -109,7 +118,7 @@ class Sarimax(Model):
         return SARIMAX(y, exog=exog, order=(2, 0, 1), trend="n")
 
     def fit(self, train):
-        tail = train.iloc[-24 * self.window_days:]
+        tail = train.iloc[-24 * self.window_days:] if self.window_days else train
         res = self._model(self._series(tail).to_numpy(), fourier_exog(tail.index)).fit(disp=False, maxiter=100)
         self.params = np.asarray(res.params)
         return self
@@ -224,6 +233,8 @@ def candidates(target, mode="full"):
     """mode: 'full' (Colab), 'ci' (smaller, for GitHub Actions) or 'smoke' (quick wiring test)."""
     fast = mode != "full"
     models = [Naive(target), SklearnModel(target, "ridge", fast), SklearnModel(target, "random_forest", fast),
-              Sarimax(target, window_days=30 if mode == "smoke" else 90),
+              Sarimax(target, window_days={"full": None, "ci": 400, "smoke": 30}[mode]),
               Lstm(target, epochs={"full": 15, "ci": 6, "smoke": 1}[mode])]
+    if TARGETS[target][2] == "regression":
+        models += [SklearnModel(target, name, fast, delta=True) for name in ("ridge", "random_forest")]
     return models

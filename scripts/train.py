@@ -93,7 +93,9 @@ def main():
         best_preds[target] = preds[winner]
         if not args.no_shap and args.mode != "smoke":
             from agentweather.training.explain import explain
-            for name in {"random_forest", winner} & {"random_forest", "ridge"} & set(fitted):
+            for name in {"random_forest", winner}:
+                if not isinstance(fitted.get(name), models.SklearnModel):
+                    continue
                 try:
                     explain(fitted[name], val, reports / "figures", f"{target}_{name}")
                 except Exception:  # noqa: BLE001

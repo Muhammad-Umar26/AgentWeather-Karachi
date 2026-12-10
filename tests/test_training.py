@@ -37,3 +37,12 @@ def test_direction_error_wraps_around_north():
     other = np.deg2rad([1.0])
     err = evaluate.direction_error_deg(-5 * np.sin(deg), -5 * np.cos(deg), -5 * np.sin(other), -5 * np.cos(other))
     assert np.isclose(err, 2.0, atol=1e-6)
+
+
+def test_delta_model_adds_predicted_change_to_current_value():
+    feats = process(make_raw())
+    model = models.SklearnModel("aqi", "ridge", delta=True)
+    model.columns = data.model_columns(feats)
+    model.est = type("Stub", (), {"predict": lambda self, X: np.full(len(X), 2.0)})()
+    assert model.name == "ridge_delta"
+    assert np.allclose(model.predict(feats), np.clip(feats["aqi"].to_numpy() + 2.0, 0, 500))
