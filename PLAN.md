@@ -225,3 +225,6 @@ Build order is unchanged (phases 0 to 8).
 - **Hopsworks writes:** two separate problems. (1) Early jobs failed with a Kubernetes timeout inside Hopsworks (temporary). (2) Updating rows of a timestamp-keyed Hudi table crashes (`Instant cannot be cast to Long`), so timestamp-keyed tables now use an integer `ts` (Unix seconds) primary key; insert + update verified 10 Dec 2026.
 - **Hopsworks CPU quota:** the free tier allows 6 CPUs per project; write jobs started together are rejected, so all writes wait for their job and run one at a time.
 - **Data-drift thresholds:** PSI > 0.2 on 3+ features fired in 50% of 50 backtested weeks (AQI alone in 98%), so each feature now has its own limit (about the weekly 95th percentile) and action needs 2+ features (2% of past weeks).
+- **Dashboard:** replaced Streamlit with a Next.js site on Vercel (free Hobby plan) for a responsive, always-awake page. The hourly job publishes `dashboard.json` to the `data` branch; the site only reads that file. LIME was dropped: SHAP covers the explainability requirement.
+
+- Hopsworks free budget is $10/month and was exhausted on 20 Dec 2026. Scheduled jobs now use a working copy on the `store` branch; `sync.yml` writes it to Hopsworks once a day, with statistics off.

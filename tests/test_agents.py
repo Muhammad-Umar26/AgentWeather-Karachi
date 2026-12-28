@@ -3,6 +3,7 @@ no model inference and no network."""
 import json
 import pandas as pd
 import pytest
+from agentweather import snapshot
 from agentweather.agents import drift, graph, rules, writers
 from agentweather.agents.llm import LLM
 from agentweather.pipeline import process
@@ -113,3 +114,104 @@ def test_alert_time_is_the_time_of_the_quoted_value():
     temps[9] = 41.0
     hazard = rules.evaluate(frame(temperature_c=temps))[0]
     assert hazard["value"] == 41.0 and hazard["when"].endswith("14:00")     # 09:00 UTC in Karachi
+
+
+def test_website_snapshot_is_complete_valid_json_and_has_no_secrets(tmp_path):
+    store = LocalStore(tmp_path)
+    features = process(make_raw(24 * 8))
+    features["temperature_c"] = 43.0
+    now = features.index[-1] + pd.Timedelta(minutes=15)
+    store.upsert("weather_features", features.reset_index())
+    leaky = LLM("r", api_key="k", post=lambda *a, **k: Reply(500), sleep=lambda s: None)
+    graph.run(store, NaiveRegistry(), features, llm=leaky, now=now, act=lambda results: "test")
+    calls = store.read("agent_call_log")
+    calls.loc[0, "error"] = "rate limit for org_abc123 appid=SECRET123"
+    store.upsert("agent_call_log", calls, key="call_id")
+
+    data = snapshot.build(store, reports_dir=tmp_path, now=now)
+    text = json.dumps(data, allow_nan=False)
+    assert len(data["forecast"]) == 24 and data["current"] and data["report"]["headline"]
+    assert data["hazards"][0]["messages"].keys() == writers.AUDIENCES.keys()
+    assert data["monitoring"]["llm"]["failed"] and data["eda"]["rows"] == len(features)
+    assert "org_abc123" not in text and "SECRET123" not in text
+
+
+def test_only_old_unfinished_write_jobs_are_stopped():
+    from types import SimpleNamespace as NS
+
+    from agentweather.store.hopsworks_store import stop_stuck_jobs
+
+    stopped = []
+
+    def job(name, status, submitted):
+        run = NS(final_status=status, submission_time=submitted, stop=lambda: stopped.append(name))
+        return NS(name=name, get_executions=lambda: [run])
+
+    jobs = [
+        job("a_1_offline_fg_materialization", "UNDEFINED", "2026-12-16T23:03:42.000Z"),
+        job("b_1_offline_fg_materialization", "UNDEFINED", "2026-12-28T11:55:00.000Z"),
+        job("c_1_compute_stats", "FAILED", "2026-12-16T23:03:42.000Z"),
+        job("someone_elses_job", "UNDEFINED", "2026-12-16T23:03:42.000Z"),
+    ]
+    stop_stuck_jobs(jobs, now=pd.Timestamp("2026-12-28T12:00:00Z"))
+    assert stopped == ["a_1_offline_fg_materialization"]
+
+
+def test_mirror_keeps_one_type_per_column_and_queues_for_sync(tmp_path):
+    from agentweather.store.mirror_store import MirrorStore
+    from scripts.sync_feature_store import sync
+
+    store = MirrorStore(tmp_path)
+    now = pd.Timestamp("2026-12-29T00:00:00Z")
+    store.seed("drift_log", pd.DataFrame([{"drift_id": "a", "timestamp": now, "drifted": 1, "note": None}]))
+    store.upsert("drift_log", pd.DataFrame([{"drift_id": "b", "timestamp": now, "drifted": False,
+                                             "note": "failed: Bearer abc123"}]), key="drift_id")
+    table = store.read("drift_log")
+    assert list(table["drifted"]) == [1, 0]
+    assert "abc123" not in " ".join(table["note"].fillna(""))
+
+    sent = []
+
+    class Fake:
+        def upsert(self, name, df, key):
+            sent.append((name, list(df[key])))
+
+    assert sync(store, Fake()) == ["drift_log"]
+    assert sent == [("drift_log", ["b"])]  # seeded rows are already in Hopsworks
+    assert sync(store, Fake()) == []
+
+
+def test_state_branch_round_trip(tmp_path, monkeypatch):
+    import subprocess
+
+    from agentweather.store.mirror_store import MirrorStore
+    from scripts import state_branch
+
+    remote = tmp_path / "remote.git"
+    subprocess.run(["git", "init", "-q", "--bare", str(remote)], check=True)
+    monkeypatch.setenv("STATE_REMOTE", str(remote))
+    rows = pd.DataFrame({"timestamp": [pd.Timestamp("2026-12-29T00:00:00Z")], "aqi": [90.0]})
+
+    class Hopsworks:
+        def read(self, name):
+            return rows if name == "weather_features" else pd.DataFrame()
+
+    first = MirrorStore(tmp_path / "one")
+    state_branch.pull(first, source=Hopsworks())      # no branch yet: restored from Hopsworks
+    first.upsert("weather_features", rows.assign(aqi=95.0))
+    state_branch.push(first)
+
+    second = MirrorStore(tmp_path / "two")
+    state_branch.pull(second, source=None)
+    assert list(second.read("weather_features")["aqi"]) == [95.0]
+    assert list(second.pending.read("weather_features")["aqi"]) == [95.0]
+
+
+def test_hourly_job_looks_back_far_enough_to_close_a_gap(tmp_path):
+    from agentweather.pipeline import days_to_fetch
+
+    store = LocalStore(tmp_path)
+    now = pd.Timestamp("2026-12-29T12:00:00Z")
+    assert days_to_fetch(store, now) == 5
+    store.upsert("weather_features", pd.DataFrame({"timestamp": [now - pd.Timedelta(days=9)]}))
+    assert days_to_fetch(store, now) == 11

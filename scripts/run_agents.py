@@ -25,7 +25,7 @@ if __name__ == "__main__":
     feats = pd.read_parquet(path)
     features = feats.set_index(pd.to_datetime(feats.pop("timestamp"), utc=True)).sort_index()
     store = get_store()
-    registry = (HopsworksRegistry(store.project) if os.getenv("STORE", "local").lower() == "hopsworks"
+    registry = (HopsworksRegistry(store.project) if os.getenv("STORE", "local").lower() != "local"
                 else LocalRegistry())
     state = graph.run(store, registry, features)
     for table, (_, rows) in state["outputs"].items():

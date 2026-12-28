@@ -1,0 +1,38 @@
+name: Feature Store sync
+
+on:
+  schedule:
+    - cron: "10 19 * * *"   # once a day, just after midnight in Karachi
+  workflow_dispatch:
+
+permissions:
+  contents: write  # updates the `store` branch
+
+concurrency:
+  group: store
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      HOPSWORKS_API_KEY: ${{ secrets.HOPSWORKS_API_KEY }}
+      HOPSWORKS_PROJECT: ${{ secrets.HOPSWORKS_PROJECT }}
+      HOPSWORKS_HOST: ${{ secrets.HOPSWORKS_HOST }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements*.txt
+      - run: pip install -r requirements-agents.txt
+      - name: Load the working copy of the tables
+        id: pull
+        run: python scripts/state_branch.py pull
+      - run: python scripts/sync_feature_store.py
+      - name: Save what is still waiting
+        if: ${{ !cancelled() && steps.pull.outcome == 'success' }}
+        run: python scripts/state_branch.py push

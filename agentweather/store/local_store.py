@@ -11,9 +11,12 @@ class LocalStore:
     def _path(self, name):
         return self.root / f"{name}.parquet"
 
-    def read(self, name):
+    def read(self, name, columns=None, since=None):
         p = self._path(name)
-        return pd.read_parquet(p) if p.exists() else pd.DataFrame()
+        if not p.exists():
+            return pd.DataFrame()
+        df = pd.read_parquet(p, columns=columns)
+        return df if since is None else df[pd.to_datetime(df["timestamp"], utc=True) >= since]
 
     def upsert(self, name, df, key="timestamp"):
         """Insert rows, replacing existing rows with the same key. df must have `key` as a column."""

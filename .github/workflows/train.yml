@@ -17,7 +17,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 120
     env:
-      STORE: hopsworks
+      STORE: mirror  # results are queued for the daily sync; features are read from Hopsworks
       HOPSWORKS_API_KEY: ${{ secrets.HOPSWORKS_API_KEY }}
       HOPSWORKS_PROJECT: ${{ secrets.HOPSWORKS_PROJECT }}
       HOPSWORKS_HOST: ${{ secrets.HOPSWORKS_HOST }}
@@ -36,3 +36,39 @@ jobs:
         with:
           name: training-reports
           path: reports/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: training-runs
+          path: state/pending/training_runs.parquet
+          if-no-files-found: ignore
+
+  record:  # separate job so that training does not hold up the hourly pipeline
+    needs: train
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    concurrency:
+      group: store
+      cancel-in-progress: false
+    env:
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      HOPSWORKS_API_KEY: ${{ secrets.HOPSWORKS_API_KEY }}
+      HOPSWORKS_PROJECT: ${{ secrets.HOPSWORKS_PROJECT }}
+      HOPSWORKS_HOST: ${{ secrets.HOPSWORKS_HOST }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements*.txt
+      - run: pip install -r requirements-agents.txt
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: training-runs
+          path: incoming
+      - run: python scripts/state_branch.py pull
+      - run: python scripts/state_branch.py add training_runs incoming/training_runs.parquet
+      - run: python scripts/state_branch.py push

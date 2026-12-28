@@ -1,0 +1,75 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+/* Sky blue + sun amber (UI UX Pro Max, data-dense dashboard) */
+:root {
+  --bg: #f1f7fc;
+  --card: #ffffff;
+  --card-2: #f4f9fd;
+  --fg: #0f172a;
+  --muted: #475569;
+  --line: #dcebf6;
+  --primary: #0369a1;
+  --series: #0284c7;
+  --series-2: #d97706;
+  --observed: #64748b;
+  --good: #15803d;
+  --warn: #b45309;
+  --bad: #c2410c;
+  --severe: #b91c1c;
+  --shadow: 0 1px 2px rgb(15 23 42 / 0.05), 0 8px 24px -12px rgb(3 105 161 / 0.18);
+  color-scheme: light;
+}
+
+[data-theme="dark"] {
+  --bg: #080f1f;
+  --card: #111a2e;
+  --card-2: #16223a;
+  --fg: #e8eefc;
+  --muted: #9fb0cc;
+  --line: #223154;
+  --primary: #38bdf8;
+  --series: #0ea5e9;
+  --series-2: #d97706;
+  --observed: #8191ad;
+  --good: #4ade80;
+  --warn: #fbbf24;
+  --bad: #fb923c;
+  --severe: #f87171;
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.4);
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-card: var(--card);
+  --color-card-2: var(--card-2);
+  --color-fg: var(--fg);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-primary: var(--primary);
+  --color-good: var(--good);
+  --color-warn: var(--warn);
+  --color-bad: var(--bad);
+  --color-severe: var(--severe);
+  --font-sans: var(--font-fira-sans), system-ui, sans-serif;
+  --font-mono: var(--font-fira-code), ui-monospace, monospace;
+}
+
+body {
+  background: var(--bg);
+  color: var(--fg);
+}
+
+button, a, summary, select { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+
+.scroll-thin { scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+
+.rise { animation: rise 300ms ease-out both; }
+@keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}

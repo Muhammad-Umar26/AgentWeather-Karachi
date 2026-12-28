@@ -59,6 +59,20 @@ def collect_recent(past_days=5):
     return smooth_openweather_aqi(combine_raw(om, ow_hist, ow_now, aq))
 
 
+def days_to_fetch(store, now=None):
+    """How far back the hourly job must look to close any gap left by missed runs."""
+    now = now or pd.Timestamp.now(tz="UTC")
+    last = []
+    for table in ("raw_observations", "weather_features"):
+        df = store.read(table, columns=["timestamp"])
+        if not df.empty:
+            last.append(pd.to_datetime(df["timestamp"], utc=True).max())
+    if not last:
+        return 5
+    gap = (now - min(last)).total_seconds() / 86400
+    return int(min(max(gap + 2, 5), 90))
+
+
 def collect_history(start, end):
     om = openmeteo.fetch_history(start, end)
     ow = _try("openweather-history", openweather.fetch_pollution_history, start,

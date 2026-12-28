@@ -67,15 +67,16 @@ def train_target(target, history, train, val, registry, mode):
 
 
 def log_training_run(table):
-    """Keep every comparison and promotion decision in the Feature Store (for the dashboard)."""
+    """Keep every comparison and promotion decision in the Feature Store (for the dashboard).
+    With STORE=mirror the rows are queued and reach Hopsworks with the daily sync."""
     try:
-        from agentweather.store.hopsworks_store import HopsworksStore
+        from agentweather.store import get_store
         now = pd.Timestamp.now(tz="UTC")
         rows = table.reindex(columns=["target", "model", "family", "rmse", "mae", "r2", "selected",
                                       "promoted", "reason"]).copy()
         rows["timestamp"] = now
         rows["record_id"] = [f"{now:%Y%m%dT%H%M}|{t}|{m}" for t, m in zip(rows["target"], rows["model"])]
-        HopsworksStore().upsert("training_runs", rows, key="record_id")
+        get_store().upsert("training_runs", rows, key="record_id")
     except Exception:  # noqa: BLE001  logging must never fail a training run
         log.exception("could not log the training run")
 

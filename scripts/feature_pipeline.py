@@ -12,10 +12,11 @@ from agentweather.store import get_store  # noqa: E402
 
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
-    raw = pipeline.collect_recent()
+    store = get_store()
+    raw = pipeline.collect_recent(pipeline.days_to_fetch(store))
     feats = pipeline.process(raw)
     # handed to the agents in the same job: the Feature Store takes minutes to make new rows readable
     Path("data").mkdir(exist_ok=True)
     feats.reset_index().to_parquet("data/latest_features.parquet", index=False)
-    n = pipeline.save(get_store(), raw, feats)
+    n = pipeline.save(store, raw, feats)
     print(f"ok: {len(feats)} rows processed, feature rows written: {n}, latest {feats.index.max()}")

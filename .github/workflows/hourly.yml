@@ -2,16 +2,16 @@ name: Hourly pipeline
 
 on:
   schedule:
-    - cron: "15 * * * *"   # every hour, a bit after the new readings are published
+    - cron: "37 * * * *"   # every hour; away from the busy start of the hour, when GitHub delays or drops runs
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write  # publishes the website's data file to the `data` branch
   actions: write   # the Drift Agent starts the training workflow
   issues: write    # and opens an issue to tell the team
 
 concurrency:
-  group: hourly-pipeline
+  group: store  # one writer of the `store` branch at a time
   cancel-in-progress: false
 
 jobs:
@@ -19,7 +19,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 55
     env:
-      STORE: hopsworks
+      STORE: mirror  # Hopsworks is written once a day by sync.yml
       GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       OPENWEATHER_API_KEY: ${{ secrets.OPENWEATHER_API_KEY }}
       AQICN_TOKEN: ${{ secrets.AQICN_TOKEN }}
@@ -36,5 +36,28 @@ jobs:
           cache-dependency-path: requirements*.txt
       - run: pip install torch --index-url https://download.pytorch.org/whl/cpu
       - run: pip install -r requirements-agents.txt
+      - name: Load the working copy of the tables
+        id: pull
+        run: python scripts/state_branch.py pull
       - run: python scripts/feature_pipeline.py
       - run: python scripts/run_agents.py
+      - name: Save the working copy
+        if: ${{ !cancelled() && steps.pull.outcome == 'success' }}
+        run: python scripts/state_branch.py push
+      - name: Build the website data file
+        id: snapshot
+        if: ${{ !cancelled() && steps.pull.outcome == 'success' }}
+        run: python scripts/export_snapshot.py --out snapshot/dashboard.json
+      - name: Publish it to the data branch
+        if: ${{ !cancelled() && steps.snapshot.outcome == 'success' }}
+        run: |
+          cd snapshot
+          # one commit, replaced every hour; Vercel must not try to deploy this branch
+          mkdir web
+          echo '{"git":{"deploymentEnabled":false}}' | tee vercel.json > web/vercel.json
+          git init -q -b data
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .
+          git commit -qm "Dashboard data"
+          git push -qf "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" data
