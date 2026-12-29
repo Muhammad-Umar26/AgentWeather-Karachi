@@ -215,3 +215,12 @@ def test_hourly_job_looks_back_far_enough_to_close_a_gap(tmp_path):
     assert days_to_fetch(store, now) == 5
     store.upsert("weather_features", pd.DataFrame({"timestamp": [now - pd.Timedelta(days=9)]}))
     assert days_to_fetch(store, now) == 11
+
+
+def test_a_lone_openweather_reading_does_not_set_the_aqi():
+    from agentweather.pipeline import smooth_openweather_aqi
+
+    hours = pd.date_range("2026-12-28T20:00:00Z", periods=4, freq="h", name="timestamp")
+    pollutants = {"pm2_5": 14.0, "pm10": 30.0, "o3": 90.0, "no2": 10.0, "so2": 5.0, "co": 300.0}
+    raw = pd.DataFrame({f"openweather__{k}": [None, None, None, v] for k, v in pollutants.items()}, index=hours)
+    assert pd.isna(smooth_openweather_aqi(raw)["openweather__aqi"].iloc[-1])

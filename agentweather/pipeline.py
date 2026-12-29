@@ -1,7 +1,7 @@
 """Shared feature pipeline used by both the hourly job and the historical backfill."""
 import logging
 import pandas as pd
-from agentweather.features.aqi_calc import aqi_series
+from agentweather.features.aqi_calc import aqi_series, nowcast
 from agentweather.features.engineering import build_features
 from agentweather.features.fusion import combine_raw, fuse
 from agentweather.features.impute import add_wind_components, impute
@@ -34,7 +34,9 @@ def smooth_openweather_aqi(raw):
     out = raw.reindex(hours)
     data = out[cols].astype(float)
     data.columns = pollutants
-    out["openweather__aqi"] = aqi_series(data)
+    # without a PM2.5 average the other pollutants alone would understate the AQI, so leave the hour
+    # empty and let fusion use the next source
+    out["openweather__aqi"] = aqi_series(data).where(nowcast(data["pm2_5"]).notna())
     return out
 
 
