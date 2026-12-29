@@ -1,6 +1,7 @@
 """Alert Agent and Weather Report Agent wording: prompts, answer checks and template fallbacks."""
 import json
 from agentweather.config import CITY, TIMEZONE
+from agentweather.features.aqi_calc import category
 
 AUDIENCES = {"public": "the general public",
              "sensitive": "sensitive groups (children, older people, people with asthma or heart disease)",
@@ -24,15 +25,19 @@ ADVICE = {
 }
 
 SAFETY = ("You write weather safety messages for " + CITY + ", Pakistan. Use plain English. "
-          "Use only the numbers given to you and never invent any. Times are local.")
+          "Use only the numbers given to you and never invent any. Times are local. "
+          "Name an air-quality category only with the exact EPA category given to you.")
 
 
 def describe(h):
-    return f"{h['hazard'].replace('_', ' ')} {h['level']}: {h['value']} {h['unit']} around {h['when']}"
+    value = f"{h['value']} {h['unit']}"
+    if h["hazard"] == "air_quality":   # named here so the LLM does not pick its own word
+        value += f" (EPA category: {category(round(h['value']))})"
+    return f"{h['hazard'].replace('_', ' ')} {h['level']}: {value} around {h['when']}"
 
 
 def template_alerts(hazards):
-    return {h["hazard"]: {audience: f"{describe(h).capitalize()}. {ADVICE[h['hazard']][i]}"
+    return {h["hazard"]: {audience: f"{describe(h)[0].upper()}{describe(h)[1:]}. {ADVICE[h['hazard']][i]}"
                           for i, audience in enumerate(AUDIENCES)} for h in hazards}
 
 
@@ -72,8 +77,11 @@ def summarise(wide):
                                 ("aqi", "Air quality index (US)", "")]:
         if column in local:
             s = local[column]
-            lines.append(f"{label}: {s.min():.0f} to {s.max():.0f} {unit}".rstrip()
-                         + f" (peak around {s.idxmax():%H:%M})")
+            line = f"{label}: {s.min():.0f} to {s.max():.0f} {unit}".rstrip() + f" (peak around {s.idxmax():%H:%M})"
+            if column == "aqi":
+                low, high = category(round(s.min())), category(round(s.max()))
+                line += f", EPA category: {low}" + (f" to {high}" if high != low else "")
+            lines.append(line)
     if "wind_dir_deg" in local:
         points = ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"]
         lines.append(f"Wind mostly from the {points[int((local['wind_dir_deg'].median() + 22.5) // 45) % 8]}")

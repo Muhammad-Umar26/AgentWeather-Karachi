@@ -55,12 +55,12 @@ def _forecast(ledger, after):
     return wide.drop(columns=["wind_u", "wind_v"], errors="ignore")
 
 
-def _hazards(wide, alerts):
+def _hazards(wide, alerts, now):
     if wide.empty:
         return []
     latest = {}
     if not alerts.empty:
-        recent = alerts[alerts["timestamp"] > alerts["timestamp"].max() - pd.Timedelta(hours=24)]
+        recent = alerts[alerts["timestamp"] > now - pd.Timedelta(hours=24)]  # older wording is out of date
         for r in recent.sort_values("timestamp").itertuples():
             latest[(r.hazard, r.audience)] = (r.message, r.generated_by)
     out = []
@@ -223,7 +223,7 @@ def build(store, champions=(), reports_dir="reports", now=None):
         "history": _records(observed.tail(HISTORY_H).reset_index(names="t")) if not observed.empty else [],
         "forecast": _records(wide.reset_index(names="t")) if not wide.empty else [],
         "models_in_use": in_use,
-        "hazards": _hazards(wide, alerts),
+        "hazards": _hazards(wide, alerts, now),
         "report": _report(reports),
         "events": _events(reports, alerts, drift, training),
         "models": {"champions": champions, "automated": automated, **static},

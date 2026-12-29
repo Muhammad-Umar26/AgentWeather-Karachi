@@ -224,3 +224,11 @@ def test_a_lone_openweather_reading_does_not_set_the_aqi():
     pollutants = {"pm2_5": 14.0, "pm10": 30.0, "o3": 90.0, "no2": 10.0, "so2": 5.0, "co": 300.0}
     raw = pd.DataFrame({f"openweather__{k}": [None, None, None, v] for k, v in pollutants.items()}, index=hours)
     assert pd.isna(smooth_openweather_aqi(raw)["openweather__aqi"].iloc[-1])
+
+
+def test_air_quality_wording_is_given_the_epa_category():
+    from agentweather.agents import writers
+
+    hazard = {"hazard": "air_quality", "level": "advisory", "value": 126.6, "unit": "US AQI", "when": "Tue 21:00"}
+    assert "Unhealthy for Sensitive Groups" in writers.describe(hazard)
+    assert "Unhealthy for Sensitive Groups" in writers.template_alerts([hazard])["air_quality"]["public"]
