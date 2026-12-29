@@ -1,4 +1,4 @@
-"""Fixed hazard rules (PLAN.md 2.8). Rules decide WHETHER there is a hazard; the LLM only words it.
+"""Fixed hazard rules. Rules decide WHETHER there is a hazard; the LLM only words it.
 Severity: 1 advisory, 2 warning, 3 severe."""
 import numpy as np
 import pandas as pd

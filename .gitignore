@@ -14,3 +14,8 @@ web/node_modules/
 web/.next/
 web/next-env.d.ts
 web/public/dashboard.json
+
+# internship documents, kept locally only
+*.docx
+*.pptx
+/PLAN.md
